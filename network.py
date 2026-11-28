@@ -6,7 +6,7 @@ from crypto import (
 )
 
 class P2PNode:
-    def __init__(self, on_connected=None, on_disconnected=None, on_message=None, on_error=None):
+    def __init__(self, on_connected=None, on_disconnected=None, on_message=None, on_error=None, on_system_message=None):
         self.server_socket = None
         self.connection = None
         self.address = None
@@ -19,6 +19,7 @@ class P2PNode:
         self.on_disconnected = on_disconnected
         self.on_message = on_message
         self.on_error = on_error
+        self.on_system_message = on_system_message
         
         # Crypto
         self.private_key, self.public_key = generate_rsa_key_pair()
@@ -115,6 +116,9 @@ class P2PNode:
                             else:
                                 print("Invalid packet format received (missing '|' separator).")
                         except Exception as crypto_err:
+                            warning_msg = "SECURITY WARNING: Decryption failed! Message dropped (possible tampering or corruption)."
+                            if self.on_system_message:
+                                self.on_system_message(warning_msg)
                             print(f"Packet processing error: {crypto_err}")
                 except ConnectionResetError:
                     print("Connection reset by peer.")

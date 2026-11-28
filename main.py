@@ -6,14 +6,15 @@ class ChatApp:
     def __init__(self, root):
         self.root = root
         self.root.title("P2P Chat")
-        self.root.geometry("650x500") # Increased width slightly for the label
+        self.root.geometry("650x500") 
         
         # Initialize network node with callbacks to strict separation
         self.node = P2PNode(
             on_connected=self.on_connected,
             on_disconnected=self.on_disconnected,
             on_message=self.on_message_received,
-            on_error=self.on_error
+            on_error=self.on_error,
+            on_system_message=self.on_system_message
         )
 
         # Top Frame for Connection
@@ -110,6 +111,9 @@ class ChatApp:
 
     def on_message_received(self, message):
         self.root.after(0, lambda: self.log_message(f"[Peer] {message}"))
+        
+    def on_system_message(self, message):
+        self.root.after(0, lambda: self.log_message(f"[System] {message}"))
     # -----------------
 
     def enable_chat_input(self):
