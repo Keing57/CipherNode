@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import scrolledtext, messagebox
+from datetime import datetime
 from network import P2PNode
 
 class ChatApp:
@@ -140,8 +141,11 @@ class ChatApp:
         self.send_btn.config(state=tk.DISABLED)
 
     def log_message(self, message):
+        timestamp = datetime.now().strftime("%H:%M")
+        formatted_message = f"[{timestamp}] {message}\n"
+        
         self.chat_text.config(state=tk.NORMAL)
-        self.chat_text.insert(tk.END, message + "\n")
+        self.chat_text.insert(tk.END, formatted_message)
         self.chat_text.config(state=tk.DISABLED)
         self.chat_text.yview(tk.END)
 
