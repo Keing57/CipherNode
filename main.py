@@ -55,6 +55,7 @@ class ChatApp:
 
         self.msg_entry = tk.Entry(bottom_frame, state=tk.DISABLED)
         self.msg_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+        # Ensure 'Enter' key sends the message
         self.msg_entry.bind("<Return>", lambda event: self.send_message())
 
         self.send_btn = tk.Button(bottom_frame, text="Send", width=10, command=self.send_message, state=tk.DISABLED)
