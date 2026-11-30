@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import scrolledtext, messagebox
+from tkinter import scrolledtext, messagebox, filedialog
 from datetime import datetime
 from network import P2PNode
 
@@ -59,7 +59,10 @@ class ChatApp:
         self.msg_entry.bind("<Return>", lambda event: self.send_message())
 
         self.send_btn = tk.Button(bottom_frame, text="Send", width=10, command=self.send_message, state=tk.DISABLED)
-        self.send_btn.pack(side=tk.LEFT)
+        self.send_btn.pack(side=tk.LEFT, padx=(0, 5))
+        
+        self.send_file_btn = tk.Button(bottom_frame, text="Send File", width=10, command=self.select_file, state=tk.DISABLED)
+        self.send_file_btn.pack(side=tk.LEFT)
 
     def get_host_port(self):
         host = self.ip_entry.get()
@@ -121,6 +124,7 @@ class ChatApp:
     def enable_chat_input(self):
         self.msg_entry.config(state=tk.NORMAL)
         self.send_btn.config(state=tk.NORMAL)
+        self.send_file_btn.config(state=tk.NORMAL)
         self.host_btn.config(state=tk.DISABLED)
         self.connect_btn.config(state=tk.DISABLED)
 
@@ -135,11 +139,18 @@ class ChatApp:
             else:
                 self.log_message("[System] Failed to send message.")
 
+    def select_file(self):
+        filepath = filedialog.askopenfilename(title="Select a file to send")
+        if filepath:
+            self.log_message(f"[System] Selected file: {filepath}")
+            # The actual file transmission logic will go here
+
     def reset_buttons(self):
         self.host_btn.config(state=tk.NORMAL)
         self.connect_btn.config(state=tk.NORMAL)
         self.msg_entry.config(state=tk.DISABLED)
         self.send_btn.config(state=tk.DISABLED)
+        self.send_file_btn.config(state=tk.DISABLED)
 
     def log_message(self, message):
         timestamp = datetime.now().strftime("%H:%M")
