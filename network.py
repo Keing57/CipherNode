@@ -111,6 +111,14 @@ class P2PNode:
                                 if header == 'MSG':
                                     plaintext = aes_decrypt(self.aes_key, payload)
                                     self.on_message(plaintext.decode('utf-8'))
+                                elif header == 'FILEMETA':
+                                    plaintext = aes_decrypt(self.aes_key, payload)
+                                    meta_info = plaintext.decode('utf-8')
+                                    meta_parts = meta_info.split('|', 1)
+                                    if len(meta_parts) == 2:
+                                        filename, filesize = meta_parts
+                                        if self.on_system_message:
+                                            self.on_system_message(f"Incoming file transfer request: {filename} ({filesize} bytes)")
                                 else:
                                     print(f"Unknown packet header: {header}")
                             else:
@@ -142,6 +150,24 @@ class P2PNode:
                 ciphertext = aes_encrypt(self.aes_key, message.encode('utf-8'))
                 # Create custom packet: MSG|ciphertext
                 packet = b'MSG|' + ciphertext
+                self.connection.sendall(packet)
+                return True
+            except ConnectionResetError:
+                print("Send error: Connection reset by peer.")
+                self.running = False
+                self.close_connection()
+            except Exception as e:
+                print(f"Send error: {e}")
+                self.running = False
+                self.close_connection()
+        return False
+
+    def send_file_meta(self, filename, filesize):
+        if self.connection and self.running and self.aes_key:
+            try:
+                meta_str = f"{filename}|{filesize}"
+                ciphertext = aes_encrypt(self.aes_key, meta_str.encode('utf-8'))
+                packet = b'FILEMETA|' + ciphertext
                 self.connection.sendall(packet)
                 return True
             except ConnectionResetError:

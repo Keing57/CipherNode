@@ -1,3 +1,4 @@
+import os
 import tkinter as tk
 from tkinter import scrolledtext, messagebox, filedialog
 from datetime import datetime
@@ -142,8 +143,12 @@ class ChatApp:
     def select_file(self):
         filepath = filedialog.askopenfilename(title="Select a file to send")
         if filepath:
-            self.log_message(f"[System] Selected file: {filepath}")
-            # The actual file transmission logic will go here
+            filename = os.path.basename(filepath)
+            filesize = os.path.getsize(filepath)
+            if self.node.send_file_meta(filename, filesize):
+                self.log_message(f"[You] Sending file metadata: {filename} ({filesize} bytes)")
+            else:
+                self.log_message("[System] Failed to send file metadata.")
 
     def reset_buttons(self):
         self.host_btn.config(state=tk.NORMAL)
