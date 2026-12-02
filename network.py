@@ -97,7 +97,8 @@ class P2PNode:
         def receive_loop():
             while self.running:
                 try:
-                    data = self.connection.recv(4096)
+                    # Increased buffer size to 8192 to fit 4096-byte chunks + crypto overhead
+                    data = self.connection.recv(8192)
                     if not data:
                         break
                     
@@ -119,6 +120,10 @@ class P2PNode:
                                         filename, filesize = meta_parts
                                         if self.on_system_message:
                                             self.on_system_message(f"Incoming file transfer request: {filename} ({filesize} bytes)")
+                                elif header == 'FILEDATA':
+                                    # Currently just decrypting the incoming chunks,
+                                    # saving to disk will be implemented next.
+                                    plaintext = aes_decrypt(self.aes_key, payload)
                                 else:
                                     print(f"Unknown packet header: {header}")
                             else:
@@ -170,15 +175,39 @@ class P2PNode:
                 packet = b'FILEMETA|' + ciphertext
                 self.connection.sendall(packet)
                 return True
-            except ConnectionResetError:
-                print("Send error: Connection reset by peer.")
-                self.running = False
-                self.close_connection()
             except Exception as e:
                 print(f"Send error: {e}")
                 self.running = False
                 self.close_connection()
         return False
+
+    def send_file(self, filepath, filename, filesize):
+        if not self.connection or not self.running or not self.aes_key:
+            return False
+
+        def file_send_thread():
+            # Send metadata first
+            if not self.send_file_meta(filename, filesize):
+                return
+            
+            # Read and send file in 4096-byte chunks
+            try:
+                with open(filepath, 'rb') as f:
+                    while True:
+                        chunk = f.read(4096)
+                        if not chunk:
+                            break # EOF reached
+                        
+                        # Encrypt the 4KB chunk and send it with FILEDATA header
+                        ciphertext = aes_encrypt(self.aes_key, chunk)
+                        packet = b'FILEDATA|' + ciphertext
+                        self.connection.sendall(packet)
+            except Exception as e:
+                print(f"File reading error: {e}")
+
+        # Start reading in a separate thread so the GUI doesn't freeze
+        threading.Thread(target=file_send_thread, daemon=True).start()
+        return True
 
     def close_connection(self):
         if self.connection:

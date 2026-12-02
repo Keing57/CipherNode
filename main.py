@@ -145,10 +145,10 @@ class ChatApp:
         if filepath:
             filename = os.path.basename(filepath)
             filesize = os.path.getsize(filepath)
-            if self.node.send_file_meta(filename, filesize):
-                self.log_message(f"[You] Sending file metadata: {filename} ({filesize} bytes)")
+            if self.node.send_file(filepath, filename, filesize):
+                self.log_message(f"[You] Sending file: {filename} ({filesize} bytes)")
             else:
-                self.log_message("[System] Failed to send file metadata.")
+                self.log_message("[System] Failed to initiate file send.")
 
     def reset_buttons(self):
         self.host_btn.config(state=tk.NORMAL)
