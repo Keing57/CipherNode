@@ -29,8 +29,9 @@ class P2PNode:
         
         # File transfer state
         self.incoming_filename = None
-        self.incoming_filesize = None
+        self.incoming_filesize = 0
         self.incoming_filepath = None
+        self.incoming_bytes_received = 0
 
     def _handshake(self):
         # Sequential handshake to establish keys securely
@@ -123,7 +124,10 @@ class P2PNode:
                                     meta_info = plaintext.decode('utf-8')
                                     meta_parts = meta_info.split('|', 1)
                                     if len(meta_parts) == 2:
-                                        self.incoming_filename, self.incoming_filesize = meta_parts
+                                        self.incoming_filename, filesize_str = meta_parts
+                                        self.incoming_filesize = int(filesize_str)
+                                        self.incoming_bytes_received = 0
+                                        
                                         if self.on_system_message:
                                             self.on_system_message(f"Incoming file transfer request: {self.incoming_filename} ({self.incoming_filesize} bytes)")
                                         
@@ -138,6 +142,19 @@ class P2PNode:
                                     if self.incoming_filepath:
                                         with open(self.incoming_filepath, 'ab') as f:
                                             f.write(plaintext)
+                                        self.incoming_bytes_received += len(plaintext)
+                                        
+                                        # Check if fully received
+                                        if self.incoming_bytes_received >= self.incoming_filesize:
+                                            if self.on_system_message:
+                                                self.on_system_message(f"File transfer complete: {self.incoming_filename} successfully saved to downloads folder.", color="green")
+                                            # Reset states
+                                            self.incoming_filepath = None
+                                            self.incoming_filename = None
+                                            self.incoming_filesize = 0
+                                            self.incoming_bytes_received = 0
+                                elif header == 'FILEEOF':
+                                    aes_decrypt(self.aes_key, payload) # Consume signal
                                 else:
                                     print(f"Unknown packet header: {header}")
                             else:
@@ -210,7 +227,11 @@ class P2PNode:
                     while True:
                         chunk = f.read(4096)
                         if not chunk:
-                            break # EOF reached
+                            # End of file reached, send EOF signal
+                            eof_cipher = aes_encrypt(self.aes_key, b'EOF')
+                            packet = b'FILEEOF|' + eof_cipher
+                            self.connection.sendall(packet)
+                            break
                         
                         # Encrypt the 4KB chunk and send it with FILEDATA header
                         ciphertext = aes_encrypt(self.aes_key, chunk)
@@ -238,7 +259,8 @@ class P2PNode:
             self.server_socket = None
         self.running = False
         self.incoming_filename = None
-        self.incoming_filesize = None
+        self.incoming_filesize = 0
         self.incoming_filepath = None
+        self.incoming_bytes_received = 0
         self.peer_public_key = None
         self.aes_key = None

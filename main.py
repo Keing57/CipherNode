@@ -118,8 +118,8 @@ class ChatApp:
     def on_message_received(self, message):
         self.root.after(0, lambda: self.log_message(f"[Peer] {message}"))
         
-    def on_system_message(self, message):
-        self.root.after(0, lambda: self.log_message(f"[System] {message}"))
+    def on_system_message(self, message, color=None):
+        self.root.after(0, lambda: self.log_message(f"[System] {message}", color))
     # -----------------
 
     def enable_chat_input(self):
@@ -157,12 +157,16 @@ class ChatApp:
         self.send_btn.config(state=tk.DISABLED)
         self.send_file_btn.config(state=tk.DISABLED)
 
-    def log_message(self, message):
+    def log_message(self, message, color=None):
         timestamp = datetime.now().strftime("%H:%M")
         formatted_message = f"[{timestamp}] {message}\n"
         
         self.chat_text.config(state=tk.NORMAL)
-        self.chat_text.insert(tk.END, formatted_message)
+        if color:
+            self.chat_text.tag_config(color, foreground=color)
+            self.chat_text.insert(tk.END, formatted_message, color)
+        else:
+            self.chat_text.insert(tk.END, formatted_message)
         self.chat_text.config(state=tk.DISABLED)
         self.chat_text.yview(tk.END)
 
