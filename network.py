@@ -1,3 +1,4 @@
+import os
 import socket
 import threading
 from crypto import (
@@ -25,6 +26,11 @@ class P2PNode:
         self.private_key, self.public_key = generate_rsa_key_pair()
         self.peer_public_key = None
         self.aes_key = None
+        
+        # File transfer state
+        self.incoming_filename = None
+        self.incoming_filesize = None
+        self.incoming_filepath = None
 
     def _handshake(self):
         # Sequential handshake to establish keys securely
@@ -117,13 +123,21 @@ class P2PNode:
                                     meta_info = plaintext.decode('utf-8')
                                     meta_parts = meta_info.split('|', 1)
                                     if len(meta_parts) == 2:
-                                        filename, filesize = meta_parts
+                                        self.incoming_filename, self.incoming_filesize = meta_parts
                                         if self.on_system_message:
-                                            self.on_system_message(f"Incoming file transfer request: {filename} ({filesize} bytes)")
+                                            self.on_system_message(f"Incoming file transfer request: {self.incoming_filename} ({self.incoming_filesize} bytes)")
+                                        
+                                        # Prepare downloads folder
+                                        os.makedirs('downloads', exist_ok=True)
+                                        self.incoming_filepath = os.path.join('downloads', self.incoming_filename)
+                                        # Open in wb to clear existing file or create new
+                                        with open(self.incoming_filepath, 'wb') as f:
+                                            pass
                                 elif header == 'FILEDATA':
-                                    # Currently just decrypting the incoming chunks,
-                                    # saving to disk will be implemented next.
                                     plaintext = aes_decrypt(self.aes_key, payload)
+                                    if self.incoming_filepath:
+                                        with open(self.incoming_filepath, 'ab') as f:
+                                            f.write(plaintext)
                                 else:
                                     print(f"Unknown packet header: {header}")
                             else:
@@ -223,5 +237,8 @@ class P2PNode:
                 pass
             self.server_socket = None
         self.running = False
+        self.incoming_filename = None
+        self.incoming_filesize = None
+        self.incoming_filepath = None
         self.peer_public_key = None
         self.aes_key = None
