@@ -1,6 +1,6 @@
 import os
 import tkinter as tk
-from tkinter import scrolledtext, messagebox, filedialog
+from tkinter import scrolledtext, messagebox, filedialog, ttk
 from datetime import datetime
 from network import P2PNode
 
@@ -16,7 +16,8 @@ class ChatApp:
             on_disconnected=self.on_disconnected,
             on_message=self.on_message_received,
             on_error=self.on_error,
-            on_system_message=self.on_system_message
+            on_system_message=self.on_system_message,
+            on_progress=self.update_progress
         )
 
         # Top Frame for Connection
@@ -45,10 +46,16 @@ class ChatApp:
 
         # Middle Frame for Chat
         chat_frame = tk.Frame(root)
-        chat_frame.pack(padx=10, pady=(0, 10), fill=tk.BOTH, expand=True)
+        chat_frame.pack(padx=10, pady=(0, 5), fill=tk.BOTH, expand=True)
 
         self.chat_text = scrolledtext.ScrolledText(chat_frame, state=tk.DISABLED)
         self.chat_text.pack(fill=tk.BOTH, expand=True)
+
+        # Progress Frame
+        self.progress_frame = tk.Frame(root)
+        self.progress_frame.pack(padx=10, pady=(0, 5), fill=tk.X)
+        self.progress_bar = ttk.Progressbar(self.progress_frame, orient='horizontal', mode='determinate', length=100)
+        self.progress_bar.pack(fill=tk.X)
 
         # Bottom Frame for Input
         bottom_frame = tk.Frame(root)
@@ -120,7 +127,18 @@ class ChatApp:
         
     def on_system_message(self, message, color=None):
         self.root.after(0, lambda: self.log_message(f"[System] {message}", color))
+        
+    def update_progress(self, current, total):
+        self.root.after(0, lambda: self._set_progress(current, total))
     # -----------------
+
+    def _set_progress(self, current, total):
+        if total > 0:
+            percentage = (current / total) * 100
+            self.progress_bar['value'] = percentage
+            if current >= total:
+                # Reset progress bar slightly after finishing
+                self.root.after(2000, lambda: self.progress_bar.config(value=0))
 
     def enable_chat_input(self):
         self.msg_entry.config(state=tk.NORMAL)

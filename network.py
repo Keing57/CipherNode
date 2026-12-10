@@ -7,7 +7,7 @@ from crypto import (
 )
 
 class P2PNode:
-    def __init__(self, on_connected=None, on_disconnected=None, on_message=None, on_error=None, on_system_message=None):
+    def __init__(self, on_connected=None, on_disconnected=None, on_message=None, on_error=None, on_system_message=None, on_progress=None):
         self.server_socket = None
         self.connection = None
         self.address = None
@@ -21,6 +21,7 @@ class P2PNode:
         self.on_message = on_message
         self.on_error = on_error
         self.on_system_message = on_system_message
+        self.on_progress = on_progress
         
         # Crypto
         self.private_key, self.public_key = generate_rsa_key_pair()
@@ -104,7 +105,6 @@ class P2PNode:
         def receive_loop():
             while self.running:
                 try:
-                    # Increased buffer size to 8192 to fit 4096-byte chunks + crypto overhead
                     data = self.connection.recv(8192)
                     if not data:
                         break
@@ -131,10 +131,8 @@ class P2PNode:
                                         if self.on_system_message:
                                             self.on_system_message(f"Incoming file transfer request: {self.incoming_filename} ({self.incoming_filesize} bytes)")
                                         
-                                        # Prepare downloads folder
                                         os.makedirs('downloads', exist_ok=True)
                                         self.incoming_filepath = os.path.join('downloads', self.incoming_filename)
-                                        # Open in wb to clear existing file or create new
                                         with open(self.incoming_filepath, 'wb') as f:
                                             pass
                                 elif header == 'FILEDATA':
@@ -142,7 +140,12 @@ class P2PNode:
                                     if self.incoming_filepath:
                                         with open(self.incoming_filepath, 'ab') as f:
                                             f.write(plaintext)
+                                        
                                         self.incoming_bytes_received += len(plaintext)
+                                        
+                                        # Update progress callback
+                                        if self.on_progress:
+                                            self.on_progress(self.incoming_bytes_received, self.incoming_filesize)
                                         
                                         # Check if fully received
                                         if self.incoming_bytes_received >= self.incoming_filesize:
@@ -182,9 +185,7 @@ class P2PNode:
     def send_message(self, message):
         if self.connection and self.running and self.aes_key:
             try:
-                # Encrypt message
                 ciphertext = aes_encrypt(self.aes_key, message.encode('utf-8'))
-                # Create custom packet: MSG|ciphertext
                 packet = b'MSG|' + ciphertext
                 self.connection.sendall(packet)
                 return True
@@ -217,30 +218,30 @@ class P2PNode:
             return False
 
         def file_send_thread():
-            # Send metadata first
             if not self.send_file_meta(filename, filesize):
                 return
             
-            # Read and send file in 4096-byte chunks
             try:
+                sent_bytes = 0
                 with open(filepath, 'rb') as f:
                     while True:
                         chunk = f.read(4096)
                         if not chunk:
-                            # End of file reached, send EOF signal
                             eof_cipher = aes_encrypt(self.aes_key, b'EOF')
                             packet = b'FILEEOF|' + eof_cipher
                             self.connection.sendall(packet)
                             break
                         
-                        # Encrypt the 4KB chunk and send it with FILEDATA header
                         ciphertext = aes_encrypt(self.aes_key, chunk)
                         packet = b'FILEDATA|' + ciphertext
                         self.connection.sendall(packet)
+                        
+                        sent_bytes += len(chunk)
+                        if self.on_progress:
+                            self.on_progress(sent_bytes, filesize)
             except Exception as e:
                 print(f"File reading error: {e}")
 
-        # Start reading in a separate thread so the GUI doesn't freeze
         threading.Thread(target=file_send_thread, daemon=True).start()
         return True
 
