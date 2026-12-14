@@ -1,4 +1,5 @@
 import os
+import queue
 import tkinter as tk
 from tkinter import scrolledtext, messagebox, filedialog, ttk
 from datetime import datetime
@@ -10,14 +11,17 @@ class ChatApp:
         self.root.title("P2P Chat")
         self.root.geometry("650x500") 
         
-        # Initialize network node with callbacks to strict separation
+        # Thread-safe queue for UI updates
+        self.gui_queue = queue.Queue()
+        
+        # Initialize network node with callbacks pushing to queue
         self.node = P2PNode(
-            on_connected=self.on_connected,
-            on_disconnected=self.on_disconnected,
-            on_message=self.on_message_received,
-            on_error=self.on_error,
-            on_system_message=self.on_system_message,
-            on_progress=self.update_progress
+            on_connected=lambda: self.gui_queue.put(('connected', None)),
+            on_disconnected=lambda: self.gui_queue.put(('disconnected', None)),
+            on_message=lambda msg: self.gui_queue.put(('message', msg)),
+            on_error=lambda err: self.gui_queue.put(('error', err)),
+            on_system_message=lambda msg, color=None: self.gui_queue.put(('system', (msg, color))),
+            on_progress=lambda current, total: self.gui_queue.put(('progress', (current, total)))
         )
 
         # Top Frame for Connection
@@ -71,6 +75,42 @@ class ChatApp:
         
         self.send_file_btn = tk.Button(bottom_frame, text="Send File", width=10, command=self.select_file, state=tk.DISABLED)
         self.send_file_btn.pack(side=tk.LEFT)
+        
+        # Start GUI queue processing loop
+        self.root.after(100, self.process_queue)
+
+    def process_queue(self):
+        """Processes all messages in the thread-safe queue to update the GUI."""
+        try:
+            while True:
+                msg_type, data = self.gui_queue.get_nowait()
+                
+                if msg_type == 'connected':
+                    self.enable_chat_input()
+                    self.update_status("Secure (AES-256) \U0001F512", "green")
+                    self.log_message(f"[System] Securely connected to {self.node.address}")
+                elif msg_type == 'disconnected':
+                    self.reset_buttons()
+                    self.update_status("Disconnected", "red")
+                    self.log_message("[System] Connection Lost")
+                elif msg_type == 'message':
+                    self.log_message(f"[Peer] {data}")
+                elif msg_type == 'error':
+                    self.reset_buttons()
+                    self.update_status("Disconnected", "red")
+                    messagebox.showerror("Connection Error", data)
+                    self.log_message(f"[System] Error: {data}")
+                elif msg_type == 'system':
+                    msg, color = data
+                    self.log_message(f"[System] {msg}", color)
+                elif msg_type == 'progress':
+                    current, total = data
+                    self._set_progress(current, total)
+        except queue.Empty:
+            pass
+        finally:
+            # Re-schedule the queue processor
+            self.root.after(100, self.process_queue)
 
     def get_host_port(self):
         host = self.ip_entry.get()
@@ -104,33 +144,6 @@ class ChatApp:
 
     def update_status(self, text, color):
         self.status_label.config(text=f"Connection: {text}", fg=color)
-
-    # --- Callbacks ---
-    def on_connected(self):
-        self.root.after(0, lambda: self.enable_chat_input())
-        self.root.after(0, lambda: self.update_status("Secure (AES-256) \U0001F512", "green"))
-        self.root.after(0, lambda: self.log_message(f"[System] Securely connected to {self.node.address}"))
-
-    def on_error(self, err_msg):
-        self.root.after(0, lambda: self.reset_buttons())
-        self.root.after(0, lambda: self.update_status("Disconnected", "red"))
-        self.root.after(0, lambda: messagebox.showerror("Connection Error", err_msg))
-        self.root.after(0, lambda: self.log_message(f"[System] Error: {err_msg}"))
-        
-    def on_disconnected(self):
-        self.root.after(0, lambda: self.reset_buttons())
-        self.root.after(0, lambda: self.update_status("Disconnected", "red"))
-        self.root.after(0, lambda: self.log_message("[System] Connection Lost"))
-
-    def on_message_received(self, message):
-        self.root.after(0, lambda: self.log_message(f"[Peer] {message}"))
-        
-    def on_system_message(self, message, color=None):
-        self.root.after(0, lambda: self.log_message(f"[System] {message}", color))
-        
-    def update_progress(self, current, total):
-        self.root.after(0, lambda: self._set_progress(current, total))
-    # -----------------
 
     def _set_progress(self, current, total):
         if total > 0:

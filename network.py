@@ -242,6 +242,7 @@ class P2PNode:
             except Exception as e:
                 print(f"File reading error: {e}")
 
+        # Starts a dedicated background thread so it doesn't block the GUI
         threading.Thread(target=file_send_thread, daemon=True).start()
         return True
 
