@@ -1,4 +1,5 @@
 import os
+import json
 import queue
 import tkinter as tk
 from tkinter import scrolledtext, messagebox, filedialog, ttk
@@ -9,7 +10,10 @@ class ChatApp:
     def __init__(self, root):
         self.root = root
         self.root.title("P2P Encrypted Chat & File Exchanger")
-        self.root.geometry("700x550") 
+        self.root.geometry("700x550")
+        
+        # Handle graceful shutdown
+        self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
         
         # --- Dark Mode Styling Tokens ---
         self.bg_main = "#1e1e2e"       # Catppuccin Mocha Base
@@ -44,6 +48,18 @@ class ChatApp:
             on_progress=lambda current, total: self.gui_queue.put(('progress', (current, total)))
         )
 
+        # Load settings
+        default_ip = "127.0.0.1"
+        default_port = "5000"
+        if os.path.exists("settings.json"):
+            try:
+                with open("settings.json", "r") as f:
+                    data = json.load(f)
+                    default_ip = data.get("ip", default_ip)
+                    default_port = str(data.get("port", default_port))
+            except Exception:
+                pass
+
         # Reusable styles
         lbl_style = {"bg": self.bg_main, "fg": self.fg_main, "font": ("Segoe UI", 10)}
         entry_style = {"bg": self.entry_bg, "fg": self.fg_main, "insertbackground": self.fg_main, 
@@ -59,12 +75,12 @@ class ChatApp:
 
         tk.Label(top_frame, text="IP:", **lbl_style).pack(side=tk.LEFT)
         self.ip_entry = tk.Entry(top_frame, width=15, **entry_style)
-        self.ip_entry.insert(0, "127.0.0.1")
+        self.ip_entry.insert(0, default_ip)
         self.ip_entry.pack(side=tk.LEFT, padx=(5, 15), ipady=4)
 
         tk.Label(top_frame, text="Port:", **lbl_style).pack(side=tk.LEFT)
         self.port_entry = tk.Entry(top_frame, width=8, **entry_style)
-        self.port_entry.insert(0, "5000")
+        self.port_entry.insert(0, default_port)
         self.port_entry.pack(side=tk.LEFT, padx=(5, 15), ipady=4)
 
         self.connect_btn = tk.Button(top_frame, text="Connect", command=self.start_connecting, **self.btn_style)
@@ -100,7 +116,6 @@ class ChatApp:
                                   insertbackground=self.fg_main, relief=tk.FLAT, font=("Segoe UI", 11), 
                                   disabledbackground=self.bg_sec)
         self.msg_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10), ipady=6)
-        # Ensure 'Enter' key sends the message
         self.msg_entry.bind("<Return>", lambda event: self.send_message())
 
         self.send_btn = tk.Button(bottom_frame, text="Send", width=10, command=self.send_message, state=tk.DISABLED, **self.btn_style)
@@ -111,6 +126,24 @@ class ChatApp:
         
         # Start GUI queue processing loop
         self.root.after(100, self.process_queue)
+
+    def on_closing(self):
+        # Auto-save connection settings
+        try:
+            settings = {
+                "ip": self.ip_entry.get(),
+                "port": self.port_entry.get()
+            }
+            with open("settings.json", "w") as f:
+                json.dump(settings, f)
+        except Exception as e:
+            print(f"Failed to save settings: {e}")
+            
+        # Cleanly disconnect
+        if self.node:
+            self.node.close_connection()
+            
+        self.root.destroy()
 
     def process_queue(self):
         """Processes all messages in the thread-safe queue to update the GUI."""
@@ -142,7 +175,6 @@ class ChatApp:
         except queue.Empty:
             pass
         finally:
-            # Re-schedule the queue processor
             self.root.after(100, self.process_queue)
 
     def get_host_port(self):
@@ -189,7 +221,6 @@ class ChatApp:
             percentage = (current / total) * 100
             self.progress_bar['value'] = percentage
             if current >= total:
-                # Reset progress bar slightly after finishing
                 self.root.after(2000, lambda: self.progress_bar.config(value=0))
 
     def enable_chat_input(self):
