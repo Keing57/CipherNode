@@ -8,8 +8,28 @@ from network import P2PNode
 class ChatApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("P2P Chat")
-        self.root.geometry("650x500") 
+        self.root.title("P2P Encrypted Chat & File Exchanger")
+        self.root.geometry("700x550") 
+        
+        # --- Dark Mode Styling Tokens ---
+        self.bg_main = "#1e1e2e"       # Catppuccin Mocha Base
+        self.bg_sec = "#181825"        # Catppuccin Mocha Mantle
+        self.fg_main = "#cdd6f4"       # Catppuccin Mocha Text
+        self.accent_color = "#89b4fa"  # Catppuccin Mocha Blue
+        self.entry_bg = "#313244"      # Catppuccin Mocha Surface0
+        self.btn_active = "#b4befe"    # Catppuccin Mocha Lavender
+        
+        self.root.configure(bg=self.bg_main)
+        
+        # Configure global ttk styles for progressbar
+        style = ttk.Style()
+        style.theme_use('clam')
+        style.configure("TProgressbar", 
+                        troughcolor=self.entry_bg, 
+                        background=self.accent_color, 
+                        bordercolor=self.bg_main, 
+                        lightcolor=self.accent_color, 
+                        darkcolor=self.accent_color)
         
         # Thread-safe queue for UI updates
         self.gui_queue = queue.Queue()
@@ -24,57 +44,70 @@ class ChatApp:
             on_progress=lambda current, total: self.gui_queue.put(('progress', (current, total)))
         )
 
+        # Reusable styles
+        lbl_style = {"bg": self.bg_main, "fg": self.fg_main, "font": ("Segoe UI", 10)}
+        entry_style = {"bg": self.entry_bg, "fg": self.fg_main, "insertbackground": self.fg_main, 
+                       "relief": tk.FLAT, "font": ("Segoe UI", 10), "highlightthickness": 1, 
+                       "highlightbackground": self.bg_sec, "highlightcolor": self.accent_color}
+        self.btn_style = {"bg": self.accent_color, "fg": "#11111b", "activebackground": self.btn_active, 
+                     "activeforeground": "#11111b", "disabledforeground": "#a6adc8", "relief": tk.FLAT, 
+                     "font": ("Segoe UI", 10, "bold"), "cursor": "hand2"}
+
         # Top Frame for Connection
-        top_frame = tk.Frame(root)
-        top_frame.pack(padx=10, pady=10, fill=tk.X)
+        top_frame = tk.Frame(root, bg=self.bg_main)
+        top_frame.pack(padx=20, pady=20, fill=tk.X)
 
-        tk.Label(top_frame, text="IP:").pack(side=tk.LEFT)
-        self.ip_entry = tk.Entry(top_frame, width=15)
+        tk.Label(top_frame, text="IP:", **lbl_style).pack(side=tk.LEFT)
+        self.ip_entry = tk.Entry(top_frame, width=15, **entry_style)
         self.ip_entry.insert(0, "127.0.0.1")
-        self.ip_entry.pack(side=tk.LEFT, padx=(0, 10))
+        self.ip_entry.pack(side=tk.LEFT, padx=(5, 15), ipady=4)
 
-        tk.Label(top_frame, text="Port:").pack(side=tk.LEFT)
-        self.port_entry = tk.Entry(top_frame, width=8)
+        tk.Label(top_frame, text="Port:", **lbl_style).pack(side=tk.LEFT)
+        self.port_entry = tk.Entry(top_frame, width=8, **entry_style)
         self.port_entry.insert(0, "5000")
-        self.port_entry.pack(side=tk.LEFT, padx=(0, 10))
+        self.port_entry.pack(side=tk.LEFT, padx=(5, 15), ipady=4)
 
-        self.connect_btn = tk.Button(top_frame, text="Connect", command=self.start_connecting)
-        self.connect_btn.pack(side=tk.LEFT, padx=(0, 5))
+        self.connect_btn = tk.Button(top_frame, text="Connect", command=self.start_connecting, **self.btn_style)
+        self.connect_btn.pack(side=tk.LEFT, padx=(0, 5), ipadx=10, ipady=3)
 
-        self.host_btn = tk.Button(top_frame, text="Host", command=self.start_hosting)
-        self.host_btn.pack(side=tk.LEFT)
+        self.host_btn = tk.Button(top_frame, text="Host", command=self.start_hosting, **self.btn_style)
+        self.host_btn.pack(side=tk.LEFT, ipadx=10, ipady=3)
 
         # Secure Connection Status Label
-        self.status_label = tk.Label(top_frame, text="Connection: Disconnected", fg="red", font=("Arial", 10, "bold"))
+        self.status_label = tk.Label(top_frame, text="Connection: Disconnected", bg=self.bg_main, fg="#f38ba8", font=("Segoe UI", 10, "bold"))
         self.status_label.pack(side=tk.RIGHT, padx=(10, 0))
 
         # Middle Frame for Chat
-        chat_frame = tk.Frame(root)
-        chat_frame.pack(padx=10, pady=(0, 5), fill=tk.BOTH, expand=True)
+        chat_frame = tk.Frame(root, bg=self.bg_main)
+        chat_frame.pack(padx=20, pady=(0, 10), fill=tk.BOTH, expand=True)
 
-        self.chat_text = scrolledtext.ScrolledText(chat_frame, state=tk.DISABLED)
+        self.chat_text = scrolledtext.ScrolledText(chat_frame, state=tk.DISABLED, bg=self.bg_sec, fg=self.fg_main, 
+                                                   insertbackground=self.fg_main, relief=tk.FLAT, font=("Consolas", 10), 
+                                                   padx=15, pady=15)
         self.chat_text.pack(fill=tk.BOTH, expand=True)
 
         # Progress Frame
-        self.progress_frame = tk.Frame(root)
-        self.progress_frame.pack(padx=10, pady=(0, 5), fill=tk.X)
+        self.progress_frame = tk.Frame(root, bg=self.bg_main)
+        self.progress_frame.pack(padx=20, pady=(0, 10), fill=tk.X)
         self.progress_bar = ttk.Progressbar(self.progress_frame, orient='horizontal', mode='determinate', length=100)
         self.progress_bar.pack(fill=tk.X)
 
         # Bottom Frame for Input
-        bottom_frame = tk.Frame(root)
-        bottom_frame.pack(padx=10, pady=(0, 10), fill=tk.X)
+        bottom_frame = tk.Frame(root, bg=self.bg_main)
+        bottom_frame.pack(padx=20, pady=(0, 20), fill=tk.X)
 
-        self.msg_entry = tk.Entry(bottom_frame, state=tk.DISABLED)
-        self.msg_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+        self.msg_entry = tk.Entry(bottom_frame, state=tk.DISABLED, bg=self.entry_bg, fg=self.fg_main, 
+                                  insertbackground=self.fg_main, relief=tk.FLAT, font=("Segoe UI", 11), 
+                                  disabledbackground=self.bg_sec)
+        self.msg_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10), ipady=6)
         # Ensure 'Enter' key sends the message
         self.msg_entry.bind("<Return>", lambda event: self.send_message())
 
-        self.send_btn = tk.Button(bottom_frame, text="Send", width=10, command=self.send_message, state=tk.DISABLED)
-        self.send_btn.pack(side=tk.LEFT, padx=(0, 5))
+        self.send_btn = tk.Button(bottom_frame, text="Send", width=10, command=self.send_message, state=tk.DISABLED, **self.btn_style)
+        self.send_btn.pack(side=tk.LEFT, padx=(0, 5), ipady=4)
         
-        self.send_file_btn = tk.Button(bottom_frame, text="Send File", width=10, command=self.select_file, state=tk.DISABLED)
-        self.send_file_btn.pack(side=tk.LEFT)
+        self.send_file_btn = tk.Button(bottom_frame, text="Send File", width=10, command=self.select_file, state=tk.DISABLED, **self.btn_style)
+        self.send_file_btn.pack(side=tk.LEFT, ipady=4)
         
         # Start GUI queue processing loop
         self.root.after(100, self.process_queue)
@@ -143,7 +176,13 @@ class ChatApp:
         self.node.connect_to_host(host, port)
 
     def update_status(self, text, color):
-        self.status_label.config(text=f"Connection: {text}", fg=color)
+        color_map = {
+            "green": "#a6e3a1",  # Catppuccin Green
+            "red": "#f38ba8",    # Catppuccin Red
+            "orange": "#fab387"  # Catppuccin Peach
+        }
+        hex_color = color_map.get(color, color)
+        self.status_label.config(text=f"Connection: {text}", fg=hex_color)
 
     def _set_progress(self, current, total):
         if total > 0:
@@ -155,10 +194,10 @@ class ChatApp:
 
     def enable_chat_input(self):
         self.msg_entry.config(state=tk.NORMAL)
-        self.send_btn.config(state=tk.NORMAL)
-        self.send_file_btn.config(state=tk.NORMAL)
-        self.host_btn.config(state=tk.DISABLED)
-        self.connect_btn.config(state=tk.DISABLED)
+        self.send_btn.config(state=tk.NORMAL, bg=self.accent_color)
+        self.send_file_btn.config(state=tk.NORMAL, bg=self.accent_color)
+        self.host_btn.config(state=tk.DISABLED, bg=self.bg_sec)
+        self.connect_btn.config(state=tk.DISABLED, bg=self.bg_sec)
 
     def send_message(self):
         if self.msg_entry['state'] == tk.DISABLED: return
@@ -182,22 +221,39 @@ class ChatApp:
                 self.log_message("[System] Failed to initiate file send.")
 
     def reset_buttons(self):
-        self.host_btn.config(state=tk.NORMAL)
-        self.connect_btn.config(state=tk.NORMAL)
+        self.host_btn.config(state=tk.NORMAL, bg=self.accent_color)
+        self.connect_btn.config(state=tk.NORMAL, bg=self.accent_color)
         self.msg_entry.config(state=tk.DISABLED)
-        self.send_btn.config(state=tk.DISABLED)
-        self.send_file_btn.config(state=tk.DISABLED)
+        self.send_btn.config(state=tk.DISABLED, bg=self.bg_sec)
+        self.send_file_btn.config(state=tk.DISABLED, bg=self.bg_sec)
 
     def log_message(self, message, color=None):
         timestamp = datetime.now().strftime("%H:%M")
+        
+        # Color mapping for system statuses
+        color_map = {
+            "green": "#a6e3a1",
+            "red": "#f38ba8",
+            "orange": "#fab387"
+        }
+        
+        # Semantic coloring for different chat entities
+        if color:
+            hex_color = color_map.get(color, color)
+        elif "[You]" in message:
+            hex_color = "#89b4fa" # Blue
+        elif "[Peer]" in message:
+            hex_color = "#cba6f7" # Mauve/Purple
+        elif "[System]" in message:
+            hex_color = "#f9e2af" # Yellow
+        else:
+            hex_color = self.fg_main
+
         formatted_message = f"[{timestamp}] {message}\n"
         
         self.chat_text.config(state=tk.NORMAL)
-        if color:
-            self.chat_text.tag_config(color, foreground=color)
-            self.chat_text.insert(tk.END, formatted_message, color)
-        else:
-            self.chat_text.insert(tk.END, formatted_message)
+        self.chat_text.tag_config(hex_color, foreground=hex_color)
+        self.chat_text.insert(tk.END, formatted_message, hex_color)
         self.chat_text.config(state=tk.DISABLED)
         self.chat_text.yview(tk.END)
 

@@ -165,7 +165,7 @@ class P2PNode:
                         except Exception as crypto_err:
                             warning_msg = "SECURITY WARNING: Decryption failed! Message dropped (possible tampering or corruption)."
                             if self.on_system_message:
-                                self.on_system_message(warning_msg)
+                                self.on_system_message(warning_msg, color="red")
                             print(f"Packet processing error: {crypto_err}")
                 except ConnectionResetError:
                     print("Connection reset by peer.")
